@@ -1,0 +1,24 @@
+[data-theme='security'] {
+  color-scheme: dark;
+  --bg-canvas: #080f1e;
+  --bg-surface: #111d31;
+  --bg-secondary: #16243a;
+  --bg-elevated: #1b2b43;
+  --bg-glass: rgba(17, 29, 49, 0.82);
+
+  --color-primary: #13c8d8;
+  --color-primary-hover: #0eadb9;
+  --color-accent: #8b78ff;
+
+  --text-primary: #e5edf7;
+  --text-secondary: #91a2ba;
+  --border-subtle: #273a52;
+
+  --color-success: #25c58a;
+  --color-warning: #f0b44d;
+  --color-danger: #f05b6d;
+  --color-info: #53a9e8;
+
+  --shadow-glass: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 18px 44px rgba(0, 0, 0, 0.5);
+}

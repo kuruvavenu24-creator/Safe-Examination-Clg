@@ -1,0 +1,24 @@
+[data-theme='faculty'] {
+  color-scheme: light;
+  --bg-canvas: #f3f5fb;
+  --bg-surface: #ffffff;
+  --bg-secondary: #edf0fa;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.84);
+
+  --color-primary: #4356c9;
+  --color-primary-hover: #3546ad;
+  --color-accent: #7565d9;
+
+  --text-primary: #202943;
+  --text-secondary: #69758d;
+  --border-subtle: #dde2f0;
+
+  --color-success: #16a37a;
+  --color-warning: #e9a23b;
+  --color-danger: #d94f62;
+  --color-info: #438fce;
+
+  --shadow-glass: 0 10px 28px rgba(32, 41, 67, 0.07);
+  --shadow-elevated: 0 16px 36px rgba(32, 41, 67, 0.12);
+}

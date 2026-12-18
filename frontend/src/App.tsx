@@ -5,32 +5,15 @@ export default function App() {
   return (
     <main
       data-theme="student"
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '1.5rem',
-      }}
+      className="min-h-screen grid place-items-center bg-canvas px-4 py-8 text-ink"
     >
-      <section
-        style={{
-          maxWidth: '34rem',
-          width: '100%',
-          background: '#ffffff',
-          border: '1px solid #dce5f5',
-          borderRadius: '18px',
-          padding: '2rem',
-          boxShadow: '0 12px 32px rgba(36, 50, 75, 0.08)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-          <ShieldCheck size={28} color="#5277E8" aria-hidden="true" />
-          <h1 style={{ margin: 0, fontFamily: "'Manrope', sans-serif", fontSize: '1.5rem' }}>
-            {clientEnv.appName}
-          </h1>
+      <section className="w-full max-w-lg rounded-panel border border-line bg-surface p-8 shadow-glass">
+        <div className="mb-3 flex items-center gap-3">
+          <ShieldCheck className="h-7 w-7 text-primary" aria-hidden="true" />
+          <h1 className="m-0 font-display text-2xl font-bold">{clientEnv.appName}</h1>
         </div>
-        <p style={{ margin: 0, color: '#71809b', fontSize: '0.95rem', lineHeight: 1.6 }}>
-          Frontend foundation initialized. Theme system, portal routing, and dashboards will be implemented in upcoming phases.
+        <p className="m-0 text-sm leading-relaxed text-ink-muted">
+          Frontend foundation, Tailwind CSS, and three-theme design tokens are configured.
         </p>
       </section>
     </main>

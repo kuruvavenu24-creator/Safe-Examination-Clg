@@ -1,0 +1,24 @@
+[data-theme='student'] {
+  color-scheme: light;
+  --bg-canvas: #f4f7ff;
+  --bg-surface: #ffffff;
+  --bg-secondary: #edf2ff;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.82);
+
+  --color-primary: #5277e8;
+  --color-primary-hover: #3f62d0;
+  --color-accent: #8b7cf6;
+
+  --text-primary: #24324b;
+  --text-secondary: #71809b;
+  --border-subtle: #dce5f5;
+
+  --color-success: #20b981;
+  --color-warning: #f4b544;
+  --color-danger: #e65b70;
+  --color-info: #4699d8;
+
+  --shadow-glass: 0 10px 30px rgba(36, 50, 75, 0.07);
+  --shadow-elevated: 0 16px 38px rgba(36, 50, 75, 0.11);
+}

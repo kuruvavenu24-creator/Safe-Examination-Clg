@@ -1,6 +1,15 @@
 export type PortalTheme = 'student' | 'faculty' | 'security';
 
-export const PORTAL_THEME_MAP: Record<string, PortalTheme> = {
+export type PortalArea =
+  | 'public'
+  | 'auth'
+  | 'student'
+  | 'faculty'
+  | 'adminManagement'
+  | 'adminSecurity'
+  | 'security';
+
+export const PORTAL_THEME_MAP: Record<PortalArea, PortalTheme> = {
   public: 'student',
   auth: 'student',
   student: 'student',
@@ -9,3 +18,7 @@ export const PORTAL_THEME_MAP: Record<string, PortalTheme> = {
   adminSecurity: 'security',
   security: 'security',
 };
+
+export function getThemeForArea(area: PortalArea): PortalTheme {
+  return PORTAL_THEME_MAP[area];
+}
