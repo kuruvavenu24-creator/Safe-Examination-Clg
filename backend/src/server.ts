@@ -2,16 +2,15 @@ import http from 'node:http';
 import 'dotenv/config';
 import { Server as SocketIOServer } from 'socket.io';
 import { createApp } from './app.js';
+import { getEnv } from './config/env.js';
 
-const port = Number(process.env.PORT || 4000);
-const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
-
-const app = createApp({ corsOrigin });
+const env = getEnv();
+const app = createApp({ corsOrigin: env.CORS_ORIGIN });
 const httpServer = http.createServer(app);
 
 export const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: corsOrigin,
+    origin: env.CORS_ORIGIN,
     credentials: true,
   },
 });
@@ -22,8 +21,8 @@ io.on('connection', (socket) => {
   });
 });
 
-httpServer.listen(port, () => {
-  console.log(`[SafeExam] Backend listening on http://localhost:${port}`);
+httpServer.listen(env.PORT, () => {
+  console.log(`[SafeExam] Backend listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 });
 
 function shutdown(signal: string) {
