@@ -1,9 +1,10 @@
 import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
+import { getDatabaseHealth } from '../src/controllers/health.controller.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { validateRequest } from '../src/middleware/validate.js';
 
@@ -91,5 +92,27 @@ describe('SafeExam backend foundation', () => {
       .send({ title: 'Cybersecurity Quiz', durationMinutes: 45 });
     expect(okRes.status).toBe(200);
     expect(okRes.body.validated.title).toBe('Cybersecurity Quiz');
+  });
+
+  it('reports database readiness and safe 503 failure without leaking connection strings', async () => {
+    const testApp = express();
+    testApp.get('/db-ok', (req, res, next) => {
+      void getDatabaseHealth(req, res, vi.fn().mockResolvedValue(true)).catch(next);
+    });
+    testApp.get('/db-fail', (req, res, next) => {
+      void getDatabaseHealth(req, res, vi.fn().mockResolvedValue(false)).catch(next);
+    });
+    testApp.use(errorHandler);
+
+    const okRes = await request(testApp).get('/db-ok');
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.success).toBe(true);
+    expect(okRes.body.data.database).toBe('connected');
+
+    const failRes = await request(testApp).get('/db-fail');
+    expect(failRes.status).toBe(503);
+    expect(failRes.body.success).toBe(false);
+    expect(failRes.body.error.code).toBe('DATABASE_UNAVAILABLE');
+    expect(JSON.stringify(failRes.body)).not.toContain('mysql://');
   });
 });

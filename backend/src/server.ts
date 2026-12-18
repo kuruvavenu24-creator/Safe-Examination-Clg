@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { Server as SocketIOServer } from 'socket.io';
 import { createApp } from './app.js';
 import { getEnv } from './config/env.js';
+import { disconnectDatabase } from './config/prisma.js';
 
 const env = getEnv();
 const app = createApp({ corsOrigin: env.CORS_ORIGIN });
@@ -29,7 +30,7 @@ function shutdown(signal: string) {
   console.log(`[SafeExam] Received ${signal}, shutting down gracefully...`);
   io.close();
   httpServer.close(() => {
-    process.exit(0);
+    void disconnectDatabase().finally(() => process.exit(0));
   });
 }
 

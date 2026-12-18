@@ -10,9 +10,14 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prisma:validate": "prisma validate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:dev": "prisma migrate dev",
+    "prisma:migrate:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
@@ -31,6 +36,7 @@
     "@types/supertest": "^7.2.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
+    "prisma": "^6.19.3",
     "supertest": "^7.3.2",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
