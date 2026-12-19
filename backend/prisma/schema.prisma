@@ -27,6 +27,104 @@ enum AuditStatus {
   FAILURE
 }
 
+enum QuestionType {
+  MCQ
+  MULTI_SELECT
+  DESCRIPTIVE
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum ExaminationStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  EXPIRED
+}
+
+enum GradeStatus {
+  PENDING_EVALUATION
+  PASS
+  FAIL
+}
+
+enum ScreenshotUploadStatus {
+  PENDING
+  UPLOADED
+  FAILED
+  VERIFIED
+  PURGED
+}
+
+enum ActivityEventType {
+  COPY
+  PASTE
+  CUT
+  CONTEXT_MENU
+  SHORTCUT_BLOCKED
+  SCREEN_SHARE_GRANTED
+  SCREEN_SHARE_STOPPED
+  CAPTURE_FAILED
+}
+
+enum TabSwitchEventType {
+  VISIBILITY_HIDDEN
+  WINDOW_BLUR
+  FULLSCREEN_EXIT
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  NEW
+  UNDER_REVIEW
+  INVESTIGATING
+  RESOLVED
+  CLOSED
+}
+
+enum EvidenceType {
+  SCREENSHOT
+  ACTIVITY_BUNDLE
+  SESSION_TIMELINE
+  AUDIT_EXPORT
+}
+
+enum IntegrityStatus {
+  UNVERIFIED
+  VERIFIED
+  TAMPER_DETECTED
+}
+
+enum EvidenceAccessAction {
+  CREATED
+  UPLOADED
+  VIEWED
+  DOWNLOADED
+  TRANSFERRED
+  VERIFIED
+  RETENTION_UPDATED
+  LEGAL_HOLD_UPDATED
+  DELETED
+}
+
 model PlatformConfig {
   id          Int      @id @default(autoincrement())
   configKey   String   @unique @map("config_key") @db.VarChar(100)
@@ -45,7 +143,8 @@ model Department {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  users User[]
+  users   User[]
+  courses Course[]
 
   @@map("departments")
 }
@@ -65,12 +164,31 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at")
   updatedAt          DateTime   @updatedAt @map("updated_at")
 
-  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  userRoles           UserRole[]
-  sessions            UserSession[]
-  passwordResetTokens PasswordResetToken[]
-  loginAttempts       LoginAttempt[]
-  auditLogs           AuditLog[]           @relation("AuditActor")
+  department            Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  userRoles             UserRole[]
+  sessions              UserSession[]
+  passwordResetTokens   PasswordResetToken[]
+  loginAttempts         LoginAttempt[]
+  auditLogs             AuditLog[]           @relation("AuditActor")
+  facultyAssignments    FacultyAssignment[]
+  courseEnrollments     CourseEnrollment[]
+  createdExaminations   Examination[]        @relation("ExamCreator")
+  examinationStudents   ExaminationStudent[]
+  createdQuestions      Question[]           @relation("QuestionCreator")
+  examinationSessions   ExaminationSession[]
+  evaluatedAnswers      StudentAnswer[]      @relation("AnswerEvaluator")
+  examinationResults    ExaminationResult[]
+  publishedResults      ExaminationResult[]  @relation("ResultPublisher")
+  screenshots           ExamScreenshot[]
+  activityEvents        ActivityEvent[]
+  tabSwitchEvents       TabSwitchEvent[]
+  relatedIncidents      SecurityIncident[]   @relation("IncidentSubject")
+  assignedIncidents     SecurityIncident[]   @relation("IncidentAssignee")
+  uploadedEvidence      DigitalEvidence[]    @relation("EvidenceUploader")
+  evidenceAccessLogs    EvidenceAccessLog[]
+  investigatorNotes     InvestigatorNote[]
+  notifications         Notification[]
+  executedSecurityTests SecurityTestResult[]
 
   @@index([status])
   @@index([departmentId])
@@ -204,4 +322,468 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([resourceType, resourceId])
   @@map("audit_logs")
+}
+
+model Course {
+  id           Int      @id @default(autoincrement())
+  code         String   @unique @db.VarChar(32)
+  title        String   @db.VarChar(160)
+  description  String?  @db.Text
+  departmentId Int      @map("department_id")
+  semester     String   @db.VarChar(32)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  department         Department          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  facultyAssignments FacultyAssignment[]
+  enrollments        CourseEnrollment[]
+  examinations       Examination[]
+  questions          Question[]
+
+  @@index([departmentId])
+  @@map("courses")
+}
+
+model FacultyAssignment {
+  id         Int      @id @default(autoincrement())
+  courseId   Int      @map("course_id")
+  facultyId  Int      @map("faculty_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  faculty User   @relation(fields: [facultyId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, facultyId])
+  @@index([facultyId])
+  @@map("faculty_assignments")
+}
+
+model CourseEnrollment {
+  id         Int      @id @default(autoincrement())
+  courseId   Int      @map("course_id")
+  studentId  Int      @map("student_id")
+  enrolledAt DateTime @default(now()) @map("enrolled_at")
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, studentId])
+  @@index([studentId])
+  @@map("course_enrollments")
+}
+
+model MonitoringPolicy {
+  id                      Int      @id @default(autoincrement())
+  name                    String   @unique @db.VarChar(100)
+  proctoringEnabled       Boolean  @default(true) @map("proctoring_enabled")
+  captureIntervalSec      Int      @default(5) @map("capture_interval_sec")
+  requireFullscreen       Boolean  @default(false) @map("require_fullscreen")
+  tabSwitchLimit          Int      @default(3) @map("tab_switch_limit")
+  trackCopyPaste          Boolean  @default(true) @map("track_copy_paste")
+  maxFileSizeBytes        Int      @default(2097152) @map("max_file_size_bytes")
+  maxScreenshotsPerSession Int     @default(360) @map("max_screenshots_per_session")
+  retentionDays           Int      @default(30) @map("retention_days")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  examinations Examination[]
+
+  @@map("monitoring_policies")
+}
+
+model Examination {
+  id                   Int               @id @default(autoincrement())
+  courseId             Int               @map("course_id")
+  createdById          Int               @map("created_by_id")
+  monitoringPolicyId   Int?              @map("monitoring_policy_id")
+  title                String            @db.VarChar(180)
+  description          String?           @db.Text
+  instructions         String?           @db.Text
+  startTime            DateTime          @map("start_time")
+  endTime              DateTime          @map("end_time")
+  durationMinutes      Int               @map("duration_minutes")
+  totalMarks           Decimal           @map("total_marks") @db.Decimal(8, 2)
+  passingMarks         Decimal           @default(0) @map("passing_marks") @db.Decimal(8, 2)
+  negativeMarkingRatio Decimal           @default(0) @map("negative_marking_ratio") @db.Decimal(5, 2)
+  maxAttempts          Int               @default(1) @map("max_attempts")
+  randomizeQuestions   Boolean           @default(true) @map("randomize_questions")
+  randomizeOptions     Boolean           @default(true) @map("randomize_options")
+  status               ExaminationStatus @default(DRAFT)
+  resultsPublished     Boolean           @default(false) @map("results_published")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  course           Course               @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy        User                 @relation("ExamCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  monitoringPolicy MonitoringPolicy?    @relation(fields: [monitoringPolicyId], references: [id], onDelete: SetNull)
+  students         ExaminationStudent[]
+  questionPaper    QuestionPaper[]
+  sessions         ExaminationSession[]
+  results          ExaminationResult[]
+  screenshots      ExamScreenshot[]
+  activityEvents   ActivityEvent[]
+  tabSwitchEvents  TabSwitchEvent[]
+  evidence         DigitalEvidence[]
+
+  @@index([courseId, status])
+  @@index([startTime, endTime])
+  @@map("examinations")
+}
+
+model ExaminationStudent {
+  id            Int      @id @default(autoincrement())
+  examinationId Int      @map("examination_id")
+  studentId     Int      @map("student_id")
+  isEligible    Boolean  @default(true) @map("is_eligible")
+  assignedAt    DateTime @default(now()) @map("assigned_at")
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  student     User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([examinationId, studentId])
+  @@index([studentId])
+  @@map("examination_students")
+}
+
+model Question {
+  id            Int                @id @default(autoincrement())
+  courseId      Int                @map("course_id")
+  createdById   Int                @map("created_by_id")
+  type          QuestionType
+  prompt        String             @db.Text
+  marks         Decimal            @db.Decimal(6, 2)
+  negativeMarks Decimal            @default(0) @map("negative_marks") @db.Decimal(6, 2)
+  difficulty    QuestionDifficulty @default(MEDIUM)
+  topic         String?            @db.VarChar(120)
+  explanation   String?            @db.Text
+  isActive      Boolean            @default(true) @map("is_active")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  course        Course           @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  createdBy     User             @relation("QuestionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  options       QuestionOption[]
+  paperItems    QuestionPaper[]
+  answers       StudentAnswer[]
+  activityItems ActivityEvent[]
+
+  @@index([courseId, type, difficulty])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id           Int     @id @default(autoincrement())
+  questionId   Int     @map("question_id")
+  optionText   String  @map("option_text") @db.Text
+  isCorrect    Boolean @default(false) @map("is_correct")
+  displayOrder Int     @default(0) @map("display_order")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+  @@map("question_options")
+}
+
+model QuestionPaper {
+  id            Int      @id @default(autoincrement())
+  examinationId Int      @map("examination_id")
+  questionId    Int      @map("question_id")
+  questionOrder Int      @map("question_order")
+  marksOverride Decimal? @map("marks_override") @db.Decimal(6, 2)
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([examinationId, questionId])
+  @@index([examinationId, questionOrder])
+  @@map("question_papers")
+}
+
+model ExaminationSession {
+  id                String        @id @default(cuid())
+  examinationId     Int           @map("examination_id")
+  studentId         Int           @map("student_id")
+  attemptNumber     Int           @default(1) @map("attempt_number")
+  // Set to true while IN_PROGRESS and null once finalized. MySQL allows multiple NULLs
+  // in UNIQUE indexes, enforcing at most one active session per (exam, student).
+  isActiveLock      Boolean?      @default(true) @map("is_active_lock")
+  status            SessionStatus @default(IN_PROGRESS)
+  startedAt         DateTime      @default(now()) @map("started_at")
+  serverDeadlineAt  DateTime      @map("server_deadline_at")
+  submittedAt       DateTime?     @map("submitted_at")
+  lastHeartbeatAt   DateTime      @default(now()) @map("last_heartbeat_at")
+  questionOrderJson Json          @map("question_order_json")
+  optionOrderJson   Json          @map("option_order_json")
+  tabWarningCount   Int           @default(0) @map("tab_warning_count")
+  isFlagged         Boolean       @default(false) @map("is_flagged")
+  flagReason        String?       @map("flag_reason") @db.VarChar(255)
+  screenShareActive Boolean       @default(false) @map("screen_share_active")
+  receiptCode       String?       @unique @map("receipt_code") @db.VarChar(48)
+  initialIpAddress  String?       @map("initial_ip_address") @db.VarChar(64)
+  initialUserAgent  String?       @map("initial_user_agent") @db.VarChar(512)
+  latestIpAddress   String?       @map("latest_ip_address") @db.VarChar(64)
+  latestUserAgent   String?       @map("latest_user_agent") @db.VarChar(512)
+
+  examination     Examination        @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  student         User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  answers         StudentAnswer[]
+  result          ExaminationResult?
+  screenshots     ExamScreenshot[]
+  activityEvents  ActivityEvent[]
+  tabSwitchEvents TabSwitchEvent[]
+  incidents       SecurityIncident[]
+  evidence        DigitalEvidence[]
+
+  @@unique([examinationId, studentId, attemptNumber])
+  @@unique([examinationId, studentId, isActiveLock])
+  @@index([examinationId, status])
+  @@index([studentId, startedAt])
+  @@map("examination_sessions")
+}
+
+model StudentAnswer {
+  id                   Int      @id @default(autoincrement())
+  sessionId            String   @map("session_id")
+  questionId           Int      @map("question_id")
+  selectedOptionIdsJson Json?   @map("selected_option_ids_json")
+  descriptiveText      String?  @map("descriptive_text") @db.Text
+  isMarkedForReview    Boolean  @default(false) @map("is_marked_for_review")
+  marksAwarded         Decimal? @map("marks_awarded") @db.Decimal(6, 2)
+  evaluatorComment     String?  @map("evaluator_comment") @db.Text
+  evaluatedById        Int?     @map("evaluated_by_id")
+  savedAt              DateTime @updatedAt @map("saved_at")
+
+  session     ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question    Question           @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  evaluatedBy User?              @relation("AnswerEvaluator", fields: [evaluatedById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, questionId])
+  @@index([questionId])
+  @@map("student_answers")
+}
+
+model ExaminationResult {
+  id                Int         @id @default(autoincrement())
+  examinationId     Int         @map("examination_id")
+  sessionId         String      @unique @map("session_id")
+  studentId         Int         @map("student_id")
+  attemptNumber     Int         @map("attempt_number")
+  rawScore          Decimal     @map("raw_score") @db.Decimal(8, 2)
+  negativeDeduction Decimal     @default(0) @map("negative_deduction") @db.Decimal(8, 2)
+  finalScore        Decimal     @map("final_score") @db.Decimal(8, 2)
+  maxScore          Decimal     @map("max_score") @db.Decimal(8, 2)
+  percentage        Decimal     @db.Decimal(5, 2)
+  gradeStatus       GradeStatus @default(PENDING_EVALUATION) @map("grade_status")
+  publishedAt       DateTime?   @map("published_at")
+  publishedById     Int?        @map("published_by_id")
+  createdAt         DateTime    @default(now()) @map("created_at")
+
+  examination Examination        @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  session     ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student     User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  publishedBy User?              @relation("ResultPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([examinationId, publishedAt])
+  @@index([studentId, publishedAt])
+  @@map("examination_results")
+}
+
+model ExamScreenshot {
+  id             Int                    @id @default(autoincrement())
+  sessionId      String                 @map("session_id")
+  examinationId  Int                    @map("examination_id")
+  studentId      Int                    @map("student_id")
+  capturedAt     DateTime               @map("captured_at")
+  uploadedAt     DateTime               @default(now()) @map("uploaded_at")
+  storageKey     String                 @unique @map("storage_key") @db.VarChar(191)
+  mimeType       String                 @map("mime_type") @db.VarChar(60)
+  sizeBytes      Int                    @map("size_bytes")
+  sha256Hash     String                 @map("sha256_hash") @db.Char(64)
+  uploadStatus   ScreenshotUploadStatus @default(UPLOADED) @map("upload_status")
+  retryCount     Int                    @default(0) @map("retry_count")
+  retentionUntil DateTime               @map("retention_until")
+  legalHold      Boolean                @default(false) @map("legal_hold")
+  deletedAt      DateTime?              @map("deleted_at")
+
+  session     ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  examination Examination        @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  student     User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  evidence    DigitalEvidence[]
+
+  @@index([sessionId, capturedAt])
+  @@index([retentionUntil, legalHold])
+  @@map("exam_screenshots")
+}
+
+model ActivityEvent {
+  id           Int               @id @default(autoincrement())
+  sessionId    String            @map("session_id")
+  examinationId Int              @map("examination_id")
+  studentId    Int               @map("student_id")
+  questionId   Int?              @map("question_id")
+  eventType    ActivityEventType @map("event_type")
+  metadataJson Json?             @map("metadata_json")
+  occurredAt   DateTime          @default(now()) @map("occurred_at")
+
+  session     ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  examination Examination        @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  student     User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  question    Question?          @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId, occurredAt])
+  @@index([examinationId, eventType])
+  @@map("activity_events")
+}
+
+model TabSwitchEvent {
+  id            Int                @id @default(autoincrement())
+  sessionId     String             @map("session_id")
+  examinationId Int                @map("examination_id")
+  studentId     Int                @map("student_id")
+  eventType     TabSwitchEventType @map("event_type")
+  strikeNumber  Int                @map("strike_number")
+  actionTaken   String             @map("action_taken") @db.VarChar(60)
+  occurredAt    DateTime           @default(now()) @map("occurred_at")
+
+  session     ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  examination Examination        @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  student     User               @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId, occurredAt])
+  @@map("tab_switch_events")
+}
+
+model SecurityIncident {
+  id               Int              @id @default(autoincrement())
+  incidentCode     String           @unique @map("incident_code") @db.VarChar(40)
+  title            String           @db.VarChar(180)
+  description      String           @db.Text
+  category         String           @db.VarChar(80)
+  severity         IncidentSeverity
+  status           IncidentStatus   @default(NEW)
+  relatedUserId    Int?             @map("related_user_id")
+  relatedSessionId String?          @map("related_session_id")
+  assignedToId     Int?             @map("assigned_to_id")
+  riskScore        Int              @default(0) @map("risk_score")
+  riskCategory     String           @default("LOW") @map("risk_category") @db.VarChar(20)
+  riskReasonsJson  Json?            @map("risk_reasons_json")
+  engineVersion    String?          @map("engine_version") @db.VarChar(40)
+  closureReason    String?          @map("closure_reason") @db.Text
+  openedAt         DateTime         @default(now()) @map("opened_at")
+  resolvedAt       DateTime?        @map("resolved_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  relatedUser    User?               @relation("IncidentSubject", fields: [relatedUserId], references: [id], onDelete: SetNull)
+  relatedSession ExaminationSession? @relation(fields: [relatedSessionId], references: [id], onDelete: SetNull)
+  assignedTo     User?               @relation("IncidentAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  evidence       DigitalEvidence[]
+  notes          InvestigatorNote[]
+
+  @@index([status, severity])
+  @@index([relatedSessionId])
+  @@map("security_incidents")
+}
+
+model DigitalEvidence {
+  id              Int             @id @default(autoincrement())
+  evidenceCode    String          @unique @map("evidence_code") @db.VarChar(40)
+  incidentId      Int?            @map("incident_id")
+  examinationId   Int?            @map("examination_id")
+  sessionId       String?         @map("session_id")
+  screenshotId    Int?            @map("screenshot_id")
+  evidenceType    EvidenceType    @map("evidence_type")
+  capturedAt      DateTime        @map("captured_at")
+  uploadedAt      DateTime        @default(now()) @map("uploaded_at")
+  sha256Hash      String          @map("sha256_hash") @db.Char(64)
+  storageRef      String          @map("storage_ref") @db.VarChar(191)
+  metadataJson    Json?           @map("metadata_json")
+  integrityStatus IntegrityStatus @default(UNVERIFIED) @map("integrity_status")
+  uploadedById    Int             @map("uploaded_by_id")
+  legalHold       Boolean         @default(false) @map("legal_hold")
+  retentionUntil  DateTime?       @map("retention_until")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  incident    SecurityIncident?   @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  examination Examination?        @relation(fields: [examinationId], references: [id], onDelete: SetNull)
+  session     ExaminationSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  screenshot  ExamScreenshot?     @relation(fields: [screenshotId], references: [id], onDelete: SetNull)
+  uploadedBy  User                @relation("EvidenceUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  accessLogs  EvidenceAccessLog[]
+  notes       InvestigatorNote[]
+
+  @@index([incidentId])
+  @@index([sessionId])
+  @@index([integrityStatus])
+  @@map("digital_evidence")
+}
+
+model EvidenceAccessLog {
+  id                   Int                  @id @default(autoincrement())
+  evidenceId           Int                  @map("evidence_id")
+  accessorId           Int                  @map("accessor_id")
+  action               EvidenceAccessAction
+  reason               String?              @db.VarChar(255)
+  outcome              String               @default("SUCCESS") @db.VarChar(32)
+  integrityCheckPassed Boolean?             @map("integrity_check_passed")
+  ipAddress            String?              @map("ip_address") @db.VarChar(64)
+  metadataJson         Json?                @map("metadata_json")
+  accessedAt           DateTime             @default(now()) @map("accessed_at")
+
+  evidence DigitalEvidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  accessor User            @relation(fields: [accessorId], references: [id], onDelete: Restrict)
+
+  @@index([evidenceId, accessedAt])
+  @@index([accessorId, accessedAt])
+  @@map("evidence_access_logs")
+}
+
+model InvestigatorNote {
+  id         Int      @id @default(autoincrement())
+  incidentId Int?     @map("incident_id")
+  evidenceId Int?     @map("evidence_id")
+  authorId   Int      @map("author_id")
+  noteText   String   @map("note_text") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  incident SecurityIncident? @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  evidence DigitalEvidence?  @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  author   User              @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([incidentId])
+  @@index([evidenceId])
+  @@map("investigator_notes")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  title     String   @db.VarChar(160)
+  message   String   @db.Text
+  category  String   @default("INFO") @db.VarChar(40)
+  linkUrl   String?  @map("link_url") @db.VarChar(255)
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model SecurityTestResult {
+  id              Int      @id @default(autoincrement())
+  runById         Int      @map("run_by_id")
+  suiteName       String   @map("suite_name") @db.VarChar(120)
+  targetModule    String   @map("target_module") @db.VarChar(80)
+  testType        String   @map("test_type") @db.VarChar(60)
+  status          String   @db.VarChar(24)
+  findingsSummary String   @map("findings_summary") @db.Text
+  reportJson      Json?    @map("report_json")
+  executedAt      DateTime @default(now()) @map("executed_at")
+
+  runBy User @relation(fields: [runById], references: [id], onDelete: Restrict)
+
+  @@index([executedAt])
+  @@map("security_test_results")
 }
