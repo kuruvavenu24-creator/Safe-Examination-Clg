@@ -5,7 +5,11 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
+import { authRouter } from './routes/auth.routes.js';
 import { healthRouter } from './routes/health.routes.js';
+import { permissionsRouter } from './routes/permissions.routes.js';
+import { rolesRouter } from './routes/roles.routes.js';
+import { usersRouter } from './routes/users.routes.js';
 
 export interface AppOptions {
   corsOrigin?: string;
@@ -43,6 +47,10 @@ export function createApp(options: AppOptions = {}) {
   app.use(cookieParser());
 
   app.use('/api/health', healthRouter);
+  app.use('/api/auth', authRouter);
+  app.use('/api/users', usersRouter);
+  app.use('/api/roles', rolesRouter);
+  app.use('/api/permissions', permissionsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
