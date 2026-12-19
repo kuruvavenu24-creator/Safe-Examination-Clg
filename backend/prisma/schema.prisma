@@ -8,9 +8,25 @@ datasource db {
   shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
-// Foundational platform settings table. Additional domain models (users, RBAC,
-// examinations, proctoring, audit logs, digital evidence, incidents) are added
-// incrementally in Phases 3-8 with version-controlled migrations.
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+}
+
+enum RoleName {
+  STUDENT
+  FACULTY
+  ADMIN
+  SECURITY
+}
+
+enum AuditStatus {
+  SUCCESS
+  DENIED
+  FAILURE
+}
+
 model PlatformConfig {
   id          Int      @id @default(autoincrement())
   configKey   String   @unique @map("config_key") @db.VarChar(100)
@@ -19,4 +35,173 @@ model PlatformConfig {
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("platform_configs")
+}
+
+model Department {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique @db.VarChar(32)
+  name       String   @db.VarChar(120)
+  headUserId Int?     @map("head_user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  users User[]
+
+  @@map("departments")
+}
+
+model User {
+  id                 Int        @id @default(autoincrement())
+  departmentId       Int?       @map("department_id")
+  fullName           String     @map("full_name") @db.VarChar(120)
+  email              String     @unique @db.VarChar(191)
+  passwordHash       String     @map("password_hash") @db.VarChar(255)
+  status             UserStatus @default(ACTIVE)
+  mfaEnabled         Boolean    @default(false) @map("mfa_enabled")
+  mfaSecretEncrypted String?    @map("mfa_secret_encrypted") @db.Text
+  failedLoginCount   Int        @default(0) @map("failed_login_count")
+  lockedUntil        DateTime?  @map("locked_until")
+  lastLoginAt        DateTime?  @map("last_login_at")
+  createdAt          DateTime   @default(now()) @map("created_at")
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  userRoles           UserRole[]
+  sessions            UserSession[]
+  passwordResetTokens PasswordResetToken[]
+  loginAttempts       LoginAttempt[]
+  auditLogs           AuditLog[]           @relation("AuditActor")
+
+  @@index([status])
+  @@index([departmentId])
+  @@map("users")
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  name        RoleName @unique
+  description String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(40)
+  description String   @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model UserRole {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  roleId     Int      @map("role_id")
+  assignedBy Int?     @map("assigned_by")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           Int      @id @default(autoincrement())
+  roleId       Int      @map("role_id")
+  permissionId Int      @map("permission_id")
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model UserSession {
+  id            String    @id @default(cuid())
+  userId        Int       @map("user_id")
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  csrfTokenHash String    @map("csrf_token_hash") @db.Char(64)
+  ipAddress     String?   @map("ip_address") @db.VarChar(64)
+  userAgent     String?   @map("user_agent") @db.VarChar(512)
+  mfaVerified   Boolean   @default(true) @map("mfa_verified")
+  expiresAt     DateTime  @map("expires_at")
+  revokedAt     DateTime? @map("revoked_at")
+  lastActiveAt  DateTime  @default(now()) @map("last_active_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model LoginAttempt {
+  id            Int      @id @default(autoincrement())
+  emailEntered  String   @map("email_entered") @db.VarChar(191)
+  userId        Int?     @map("user_id")
+  ipAddress     String?  @map("ip_address") @db.VarChar(64)
+  userAgent     String?  @map("user_agent") @db.VarChar(512)
+  success       Boolean
+  failureReason String?  @map("failure_reason") @db.VarChar(120)
+  attemptedAt   DateTime @default(now()) @map("attempted_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([emailEntered, attemptedAt])
+  @@index([ipAddress, attemptedAt])
+  @@index([success, attemptedAt])
+  @@map("login_attempts")
+}
+
+model AuditLog {
+  id             Int         @id @default(autoincrement())
+  sequenceNumber Int         @unique @map("sequence_number")
+  actorId        Int?        @map("actor_id")
+  actorRole      String?     @map("actor_role") @db.VarChar(40)
+  action         String      @db.VarChar(100)
+  resourceType   String      @map("resource_type") @db.VarChar(60)
+  resourceId     String?     @map("resource_id") @db.VarChar(100)
+  status         AuditStatus
+  ipAddress      String?     @map("ip_address") @db.VarChar(64)
+  detailsJson    Json?       @map("details_json")
+  previousHash   String      @map("previous_hash") @db.Char(64)
+  currentHash    String      @map("current_hash") @db.Char(64)
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
 }
