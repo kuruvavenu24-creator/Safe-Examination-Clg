@@ -1,7 +1,18 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
 import App from '@/App';
 import { getThemeForArea } from '@/types/theme';
+
+vi.mock('@/services/authService', () => ({
+  fetchCurrentSession: vi.fn().mockRejectedValue(new Error('No active session')),
+  loginRequest: vi.fn(),
+  logoutRequest: vi.fn(),
+  registerRequest: vi.fn(),
+  forgotPasswordRequest: vi.fn(),
+  resetPasswordRequest: vi.fn(),
+  verifyMfaRequest: vi.fn(),
+}));
 
 describe('SafeExam application routes and themes', () => {
   it('renders LandingPage on root route under the student theme', () => {

@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
-import { getHomePathForRoles, useAuth } from '@/contexts/AuthContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { getHomePathForRoles } from '@/types/auth';
 import { extractApiError } from '@/services/api';
 
 const schema = z.object({

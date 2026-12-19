@@ -15,14 +15,6 @@ import {
 } from '@/services/authService';
 import type { AuthUser, UserRole } from '@/types/auth';
 
-export function getHomePathForRoles(roles: UserRole[]): string {
-  if (roles.includes('SECURITY')) return '/security/dashboard';
-  if (roles.includes('ADMIN')) return '/admin/dashboard';
-  if (roles.includes('FACULTY')) return '/faculty/dashboard';
-  if (roles.includes('STUDENT')) return '/student/dashboard';
-  return '/login';
-}
-
 interface AuthContextValue {
   user: AuthUser | null;
   mfaRequired: boolean;
@@ -56,8 +48,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshSession();
-  }, [refreshSession]);
+    let active = true;
+    fetchCurrentSession()
+      .then((session) => {
+        if (!active) return;
+        setUser(session.user);
+        setMfaRequired(session.mfaRequired);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUser(null);
+        setMfaRequired(false);
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const session = await loginRequest(email, password);
