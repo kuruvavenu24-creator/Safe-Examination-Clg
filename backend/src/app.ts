@@ -6,14 +6,19 @@ import helmet from 'helmet';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { adminRouter } from './routes/admin.routes.js';
+import { answersRouter } from './routes/answers.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { coursesRouter } from './routes/courses.routes.js';
 import { departmentsRouter } from './routes/departments.routes.js';
 import { examinationsRouter } from './routes/examinations.routes.js';
+import { facultyRouter } from './routes/faculty.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { permissionsRouter } from './routes/permissions.routes.js';
 import { questionsRouter } from './routes/questions.routes.js';
+import { resultsRouter } from './routes/results.routes.js';
 import { rolesRouter } from './routes/roles.routes.js';
+import { sessionsRouter } from './routes/sessions.routes.js';
+import { studentsRouter } from './routes/students.routes.js';
 import { usersRouter } from './routes/users.routes.js';
 
 export interface AppOptions {
@@ -61,6 +66,11 @@ export function createApp(options: AppOptions = {}) {
   app.use('/api/courses', coursesRouter);
   app.use('/api/questions', questionsRouter);
   app.use('/api/examinations', examinationsRouter);
+  app.use('/api/sessions', sessionsRouter);
+  app.use('/api/answers', answersRouter);
+  app.use('/api/results', resultsRouter);
+  app.use('/api/students', studentsRouter);
+  app.use('/api/faculty', facultyRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
