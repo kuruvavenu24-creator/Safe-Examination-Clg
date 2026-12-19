@@ -2,6 +2,7 @@
 @import './themes/student.css';
 @import './themes/faculty.css';
 @import './themes/security.css';
+@import './styles/global.css';
 
 @tailwind base;
 @tailwind components;
@@ -17,6 +18,8 @@
 
   body {
     font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
     background-color: var(--bg-canvas, #f4f7ff);
     color: var(--text-primary, #24324b);
     -webkit-font-smoothing: antialiased;
