@@ -3,16 +3,36 @@ import { MemoryRouter } from 'react-router-dom';
 import App from '@/App';
 import { getThemeForArea } from '@/types/theme';
 
-describe('SafeExam frontend foundation', () => {
-  it('renders application foundation container with student default theme', () => {
-    render(
-      <MemoryRouter>
+describe('SafeExam application routes and themes', () => {
+  it('renders LandingPage on root route under the student theme', () => {
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: /SafeExam/i })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'student');
+    expect(
+      screen.getByRole('heading', { name: /Trustworthy Online Examinations/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'SafeExam' })).toBeInTheDocument();
+    expect(container.querySelector('[data-theme="student"]')).toBeInTheDocument();
+  });
+
+  it('renders Unauthorized and NotFound routes cleanly', () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/unauthorized']}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: /Access denied/i })).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={['/non-existent-path']}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: /Page not found/i })).toBeInTheDocument();
   });
 
   it('maps portal areas strictly to the three approved themes', () => {
